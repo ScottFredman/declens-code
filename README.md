@@ -2,7 +2,7 @@
 
 Run everything from this folder. Python 3.12 and an NVIDIA GPU (tested on an RTX 2060 6 GB).
 
-## 1. Setup
+## Setup
 
 ```bash
 python3 -m venv .venv
@@ -12,7 +12,7 @@ python3 -m venv .venv
 .venv/bin/pip install torch==2.15.0 tokenizers==0.23.3 tree-sitter==0.26.0 tree-sitter-c==0.24.2 tree-sitter-cpp==0.23.4 transformers==5.22.1
 ```
 
-## 2. Data and graphs
+## Data and graphs
 
 `TitanVul.csv` is downloaded automatically when it is missing. `--download true` also fetches the tokenizer and the embedding table.
 
@@ -20,26 +20,26 @@ python3 -m venv .venv
 .venv/bin/python prepare.py --download true --n_workers 3
 ```
 
-## 3. Helpers (paste once per shell)
+## Helpers (paste once per shell)
 
 ```bash
 run() { n=$1; shift; .venv/bin/python train.py --name $n --steps 2500 --budget_min 0 --eval_every 0.5 --skip_test true "$@"; }
 read_test() { .venv/bin/python train.py --name t_$1 --eval_only true --ckpt runs/$1/last.pt --skip_test false; }
 ```
 
-## 4. Train the main model (about 7 min)
+## Train the main model (about 7 min)
 
 ```bash
 run main_s0 --seed 0 --pair_upd false --pair_dist data --dist_k 10
 ```
 
-## 5. Test score
+## Test score
 
 ```bash
 read_test main_s0
 ```
 
-## 6. Inference on a C/C++ file
+## Inference on a C/C++ file
 
 ```bash
 .venv/bin/python infer.py file.c --ckpt runs/main_s0/last.pt
@@ -49,7 +49,7 @@ read_test main_s0
 .venv/bin/python infer.py file.c --ckpt runs/main_s0/last.pt --json
 ```
 
-## 7. Pretrained model (Hugging Face)
+## Pretrained model (Hugging Face)
 
 `--hf` downloads `model.pt` from `ScottFredman/DecLens-Code`. The Qwen tokenizer and table are fetched automatically when missing.
 
@@ -69,7 +69,7 @@ Train further from it (same model flags):
 .venv/bin/python train.py --name finetune --hf true --pair_upd false --pair_dist data --dist_k 10
 ```
 
-## 8. Repeat our results
+## Repeat our results
 
 Every run prints its F1 at the end and writes it to `runs/NAME/results.json`.
 
