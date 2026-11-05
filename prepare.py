@@ -170,22 +170,6 @@ def build_graph(code):
     return graphs[0] if len(graphs) == 1 else None
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Labels of the vulnerable function (before the fix) from the graphs before and after the fix.
-# Statement vertices of both graphs, in source order, are aligned by their canonical text with
-# difflib; an aligned pair is an unchanged vertex and gives the map m (after id -> before id).
-#   L^- = statement vertices of the graph before that are not aligned (changed or deleted),
-#   L^+ = statement vertices of the graph after that are not aligned (added or changed).
-# T_du = 1 if vertex u reads or writes the declaration d: the read edge d -> u and the write edge u -> d.
-# Sh(l) = { u != l : (T^T T)_{l u} != 0 } = vertices that touch a declaration that l touches (graph after).
-#   D = ( L^- U m[ union over l in L^+ of Sh(l) ] ) n V_s
-# m is applied only to unchanged vertices (u in m), so vertices of L^+ are dropped; V_s is the
-# scored set of the graph before. y_v = 1 if v is in D.
-# Critical declarations:  C = { name(d) : T_dl = 1 for some l in L^+ },  the variables that a vertex added by the fix touches
-# (graph after; name(d) is the variable name written on the read and write edges of d). In either graph a declaration
-# vertex d gets the hub label z_d = 1 if name(d) is in C. Every unchanged vertex that touches a declaration with z_d = 1
-# is in D, so z is the hidden variable behind y.
-# <<<<<<<<<<<<<<<<<<<<
 def hub_names(g):
     names = {}
     for e in g["edges"]:

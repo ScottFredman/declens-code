@@ -45,11 +45,6 @@ def fetch_model(repo, name):
         raise SystemExit(f"cannot download {name} from huggingface.co/{repo} ({type(e).__name__}); if the repo is private, log in first with: .venv/bin/hf auth login")
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Random table (rand_table = seed > 0, ablation of the LLM embedding): the row of the token id t is  sigma * N(0, I_{P_L}) drawn with the
-# generator seeded by  seed * 1000003 + t , so the row of a token does not depend on which other tokens are used, and sigma is the
-# standard deviation of the entries of the real table (first 50000 rows); the vectors keep the scale of the real ones and lose the meaning.
-# <<<<<<<<<<<<<<<<<<<<
 class Table:
     def __init__(self, table, ids, seed=0):
         self.shape = table.shape
@@ -169,18 +164,6 @@ def make_remap(kept, size):
     return remap
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Vertex deletion (training augmentation, train.py --del_max m). For every graph and every visit a share r ~ U(0, m) is drawn and
-#   k = round(r V)
-# vertices are removed, chosen uniformly at random without replacement among ALL the V vertices (the vulnerable lines too, so a
-# deleted vertex says nothing about the label). A removed vertex takes ALL its edges with it (the edges i -> v and v -> j); no edge is
-# added between its neighbours. The kept vertices are renumbered 0..V'-1 in their old order, their edges follow the new numbers, and the
-# order numbers (a permutation of 0..V-1) are replaced by their ranks among the kept vertices, so a deleted line leaves no gap and no
-# token: the graph is a whole graph of a function with fewer lines. A graph with k = 0 stays as it is, and one that would keep fewer
-# than two vertices too. Example V = 20, m = 0.2: a draw r = 0.13 gives k = round(2.6) = 3 vertices, say 4, 9 and 15; the 17 kept ones
-# get the numbers 0..16 (the old 5 becomes 4, the old 10 becomes 8), every edge that touches 4, 9 or 15 disappears and an edge 10 -> 16
-# becomes 8 -> 13. The generator is seeded in train.py with (seed, epoch), so every epoch removes other vertices.
-# <<<<<<<<<<<<<<<<<<<<
 def delete_vertices(s, m, gen):
     V = s["V"]
     k = round(m * torch.rand(1, generator=gen).item() * V)
@@ -205,26 +188,6 @@ def delete_vertices(s, m, gen):
     return out
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Masked vertices (temp/pretrain.py only). For each graph g with n real vertices a ratio r_g ~ U(lo, hi) is drawn and
-#   k_g = min( max(round(r_g n), 1), n - 1 )
-# vertices are masked, so one vertex at least stays visible and a graph of one vertex is not masked. The set of masked vertices is M.
-# Which k_g: without `cyclic` (evaluation) uniformly at random without replacement (the k_g smallest of n independent U(0,1) numbers).
-# With `cyclic` (training) the choice is different in every epoch and covers all vertices evenly: the graph keeps a fixed random
-# order of its vertices, rank_v in 0..n-1, and a cursor c (0 at the first visit). A visit masks the vertices with
-#   (rank_v - c) mod n < k_g ,       and then the cursor moves   c <- (c + k_g) mod n ,
-# a window of k_g consecutive ranks that starts where the window of the previous visit ended. Two successive visits do not share a
-# vertex when k_g + k_g' <= n (ratio <= 1/2), and the windows lay one behind the other round the circle of n ranks, so after about
-# 1/r visits every vertex has been hidden once. Example n = 10, k = 3: the visits hide the ranks {0,1,2}, {3,4,5}, {6,7,8}, {9,0,1}, ...
-# Fresh random sets would hide a vertex again in the next epoch with probability r and would leave a share (1 - r)^E of the
-# vertices never hidden in E epochs (r = 0.3, E = 5: 17%).
-# For v in M the target is kept before the change: cls[t_vk] for the n_v real tokens (cls maps a token id to the
-# index of its type among the N most frequent types of the corpus, all other ids to the class N = "other").
-# Then the tokens of v are replaced by the one token <hole> (id = size of the LLM table; tlen = 1, position 0).
-# Edges: the label of a read/write edge is the variable token found in the text of its end vertex; when the end
-# vertex is in M and `edges` is set, the token is replaced by <hole> at position 0, so that the label does not
-# give back a word of the hidden line. The kinds, subkinds, order numbers and all edges stay as they are.
-# <<<<<<<<<<<<<<<<<<<<
 def mask_vertices(out, spec, hole, samples):
     B, V, K = out["tok"].shape
     n = out["vmask"].sum(1)
@@ -255,20 +218,6 @@ def mask_vertices(out, spec, hole, samples):
         out["epos"][hit] = 0
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Derived edges (edge_extra), computed from the edges the graph builder gave, graph.py is not changed. Let C be the 0/1 matrix of the control
-# edges (head -> child), R its transitive closure, R = C v C^2 v ... (computed by squaring: R <- R v (R R > 0), ceil(log2 V) times).
-#   anc    (kind 3): the pairs (a, d) with R_ad = 1 and C_ad = 0: a is a control ancestor of d at distance 2 or more (the direct children already have their edge).
-#   guard  (kind 4): the pairs (h, u) of a head vertex h (kind head) and a vertex u with R_hu = 1 and a variable that h and u both touch. The variable of a
-#                    read/write edge is its token id etok at its end vertex, so  X_vt = 1  when some data edge ends at v with the token t, and
-#                    the shared variable means  (X X^T)_hu > 0 .
-# The guard says "the condition h, which dominates u, mentions a variable that u uses": the lines a fix adds (a check before a use) create such edges.
-#   lex    (kind 5): the pairs (u, v), u != v, in both directions, that share a token t of the function with  2 <= (number of vertices that contain t) <= 6
-#                    and  t >= 2000  (the ids below 2000 of the LLM vocabulary are punctuation, keywords and the commonest words, the rest is mostly names:
-#                    variables, fields, functions). It links the lines that mention the same name where the builder found no read/write edge (a struct field,
-#                    a member behind a pointer, a callee).
-# All derived kinds get esub = 0, elab = 0, etok = 0, epos = 0. Example: if (len > n) { ...; memcpy(d, s, len); } gives guard(if, memcpy line) through the token len.
-# <<<<<<<<<<<<<<<<<<<<
 def add_edges(s, kinds):
     if not kinds:
         return s
@@ -322,12 +271,6 @@ def add_edges(s, kinds):
     return out
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Union of two functions in one graph (union_p > 0; the idea of putting several functions into one sample). The vertices of b follow those of a (ids shifted by V_a, order
-# numbers shifted by the largest order number of a plus 1), the edges of b are shifted the same way, and there is no edge between the two functions. The labels y of the lines
-# stay as they are (a fixed function adds only zeros), so the graph carries the lines of a vulnerable function next to the lines of another one; the graph is vulnerable
-# (fixed = False) when at least one part is.
-# <<<<<<<<<<<<<<<<<<<<
 def union_sample(a, b):
     K = max(a["tok"].shape[1], b["tok"].shape[1])
     pad = lambda t: torch.nn.functional.pad(t, (0, K - t.shape[1]))
@@ -353,10 +296,6 @@ def union_sample(a, b):
     return out
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Alignment of the two versions of a function (twin_sep > 0). The scored lines of both graphs, in source order, are matched by their token sequences with difflib
-# (the rule of prepare.label_pair); align[v] is the vertex of the other version that line v is matched to, or -1 (a changed, deleted or added line).
-# <<<<<<<<<<<<<<<<<<<<
 def add_align(samples):
     by = {}
     for s in samples:
@@ -382,14 +321,6 @@ def add_align(samples):
         b["align"], a["align"] = ab, aa
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Region label of a line. A critical declaration is a declaration d with hub label z_d = 1 (a variable that a line added by the fix touches). In a vulnerable
-# graph the label of D is the region label, y_r = y. In a fixed graph (all y = 0) the same region exists: the line u is in the region when it touches a
-# critical declaration,
-#   y_r(u) = 1  if there is d with T_du = 1 and z_d = 1 ,   restricted to the scored lines,
-# T_du = 1 when u reads d (read edge d -> u) or writes d (write edge u -> d). On the vulnerable graphs this rule alone reproduces y with precision .99 and
-# recall .94, so the twins of a pair carry the same region label; the version (vulnerable or fixed) is not part of it.
-# <<<<<<<<<<<<<<<<<<<<
 def region_labels(out, fixed):
     B, V = out["y"].shape
     ek = out["ekind"]

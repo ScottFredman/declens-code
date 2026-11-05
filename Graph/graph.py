@@ -1,4 +1,4 @@
-#!/home/host/Script/GNN/Graph/.venv/bin/python
+#!/usr/bin/env python3
 import argparse
 import bisect
 import hashlib
@@ -1274,23 +1274,6 @@ class Builder:
                 self.ctrl_may.add((sv, hv, "T"))
         return (bfr[0], [(end, "")])
 
-    # >>>>>>>>>>>>>>>>>>>>
-    # Points-to (Andersen, inclusion based, flow- and field-insensitive).
-    # A place is a declaration vertex (local, parameter, external, heap allocation site).
-    # pts(x) is the set of places the value stored in the place x may point to.
-    # A value expression is a list of terms:
-    #   ("addr", d)    the value is the address of place d          vals = {d}
-    #   ("load", L)    the value is the content of the places L     vals = union of pts(x), x in locs(L)
-    #   ("locs", L)    the value is the address of the places L     vals = locs(L)
-    # An lvalue is a list of components:
-    #   ("place", d)   the place d itself                           locs = {d}
-    #   ("via", T)     the places the value T points to             locs = vals(T)
-    # Every assignment L = T is the constraint  for all x in locs(L): pts(x) contains vals(T).
-    # vals and locs are monotone in pts, so iterating all constraints until nothing grows reaches
-    # the least fixed point, which is the Andersen solution.
-    # A statement accessing the lvalue L through a pointer gets a "may" edge to every place in
-    # locs(L); a call gets a "may" read and write edge to every place in vals(argument).
-    # <<<<<<<<<<<<<<<<<<<<
     def vals(self, terms, pts):
         out = set()
         for t in terms:
@@ -1334,21 +1317,6 @@ class Builder:
                 if acc in ("write", "both"):
                     self.add_edge("write", vidx, x, x.name, key, cert)
 
-    # >>>>>>>>>>>>>>>>>>>>
-    # Control dependence (Ferrante, Ottenstein, Warren) on the statement CFG of a region.
-    # CFG nodes: statement vertices plus a unique EXIT; edges of branching vertices are labelled
-    # T / F. A node B post-dominates A when every path from A to EXIT passes through B; the
-    # immediate post-dominators ipdom form a tree rooted at EXIT, computed here as the dominator
-    # tree of the reversed CFG (Cooper-Harvey-Kennedy iteration:
-    #   ipdom(n) = intersection over successors s of n of the ipdom-chain of s).
-    # N is control dependent on A with label l  iff  there is a CFG edge A -l-> B such that
-    #   N post-dominates B  and  N does not strictly post-dominate A.
-    # Walking from B up the ipdom tree until ipdom(A) (exclusive) visits exactly those N, so only
-    # the nearest controlling predicate is produced; outer predicates are reached transitively.
-    # A loop head h with edge h -T-> body lies on its own walk, which gives the self-loop.
-    # Nodes that cannot reach EXIT (infinite loops) get one virtual edge to EXIT so that
-    # post-dominance stays defined; virtual edges never create control edges.
-    # <<<<<<<<<<<<<<<<<<<<
     def control_deps(self, region):
         verts = self.verts
         exit_ = region.exit

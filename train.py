@@ -15,15 +15,6 @@ from data import Table, add_align, add_edges, build_vocab, collate, delete_verti
 from model import MC, Ensemble, Model, hop_dist, log_scores, tanh2_loss
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Threshold on |Delta| (S = tanh^2(Delta) is even in Delta, so the sign carries nothing).
-# A line is marked when |Delta| >= t. Over all scored lines of the set:
-#   TP(t) = #marked & y=1,  FP(t) = #marked & y=0,  FN(t) = #not marked & y=1,
-#   precision = TP / (TP + FP),  recall = TP / (TP + FN),  F1 = 2 TP / (2 TP + FP + FN).
-# threshold_scan sorts |Delta| in descending order, so that marking the first k lines gives
-# TP, FP as cumulative sums; F1 is evaluated at the end of every group of equal scores and the
-# best t is returned. prf evaluates one given t.
-# <<<<<<<<<<<<<<<<<<<<
 def threshold_scan(a, y):
     order = torch.argsort(a, descending=True)
     a, y = a[order], y[order]
@@ -102,13 +93,6 @@ def dist_loss(model, batch, cfg):
     return F.cross_entropy(logits, lab[real])
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Twin separation (twin_sep = c > 0). For a pair of twins let h_v be the unit-RMS last-layer vector of the line v and v' its partner in the other version (add_align),
-# d_v = mean_p (h_v - h_v')^2 . The lines of the fix region (y = 1 in the vulnerable graph) get the inverse-square repulsion of the energy
-#   L_rep = mean_{v in region} 1 / (d_v + eps) ,
-# which is large when the two copies of one line have the same vector and falls to 1/(d + eps) when they are apart (eps = sep_eps keeps it below 1/eps); the other matched
-# lines are kept together,  L_att = mean_{v not in region} d_v .  The loss is  c (L_rep + L_att)  and asks the encoder to react to the fix where the label changes.
-# <<<<<<<<<<<<<<<<<<<<
 def sep_loss(model, batch, graphs, tw, cfg):
     h = model.last_hv
     rep, att = [], []
@@ -129,12 +113,6 @@ def sep_loss(model, batch, graphs, tw, cfg):
     return r + a_
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Soft F1 (f1_w > 0). The metric is one F1 over all scored lines, so a batch-level surrogate is added to the line loss. With S_v = tanh^2(Delta_v) as the soft decision of
-# the line v, y_v the label and the sums over the scored lines of the batch,
-#   TP = sum S_v y_v ,   FP = sum S_v (1 - y_v) ,   FN = sum (1 - S_v) y_v ,   L_F1 = 1 - 2 TP / (2 TP + FP + FN) ,
-# which is 0 when every positive has S = 1 and every negative S = 0, and has the same count structure as the pooled F1 of the evaluation.
-# <<<<<<<<<<<<<<<<<<<<
 def soft_f1_loss(delta, y, scored):
     s = torch.exp(log_scores(delta, None)[0])
     m = scored.float()

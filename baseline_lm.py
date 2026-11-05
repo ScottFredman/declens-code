@@ -90,13 +90,6 @@ def batch_of(items, cls, sep, pad, dev):
     return ids.to(dev), mask.to(dev), li.to(dev)
 
 
-# >>>>>>>>>>>>>>>>>>>>
-# Line vector of the per-line classifier: the mean of the last-layer vectors h_t of the tokens of the line l,
-#   r_l = (1 / n_l) sum_{t in l} h_t ,   logit_l = w . r_l + b ,
-# n_l the number of tokens of the line (a line without tokens has r_l = 0). Loss on the scored lines of a window:
-#   L = - mean_l [ c y_l log sigma(logit_l) + (1 - y_l) log(1 - sigma(logit_l)) ] ,   c = pos_weight.
-# The score of a line for the pooled F1 is log sigma(logit_l); the threshold is chosen on the validation set as for the graph model.
-# <<<<<<<<<<<<<<<<<<<<
 def pool_lines(h, li, nl):
     B, T, D = h.shape
     ok = li >= 0
