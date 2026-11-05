@@ -27,7 +27,7 @@ run() { n=$1; shift; .venv/bin/python train.py --name $n --steps 2500 --budget_m
 read_test() { .venv/bin/python train.py --name t_$1 --eval_only true --ckpt runs/$1/last.pt --skip_test false; }
 ```
 
-## Train the main model (about 7 min)
+## Train the main model
 
 ```bash
 run main_s0 --seed 0 --pair_upd false --pair_dist data --dist_k 10
@@ -51,7 +51,7 @@ read_test main_s0
 
 ## Pretrained model (Hugging Face)
 
-`--hf` downloads `model.pt` from `ScottFredman/DecLens-Code`. The Qwen tokenizer and table are fetched automatically when missing.
+`--hf` downloads `model.pt` from `ScottFredman/DecLens-Code`. Full link: https://huggingface.co/ScottFredman/DecLens-Code. The Qwen tokenizer and table are fetched automatically when missing.
 
 ```bash
 .venv/bin/python infer.py file.c --hf
