@@ -57,7 +57,7 @@ read_test main_s0
 .venv/bin/python infer.py file.c --hf
 ```
 
-Evaluate it (needs section 2):
+Evaluate it:
 
 ```bash
 .venv/bin/python train.py --name hf_eval --hf true --eval_only true --skip_test false
