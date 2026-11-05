@@ -42,7 +42,7 @@ read_test main_s0
 ## 6. Inference on a C/C++ file
 
 ```bash
-git config user.email "<your-email>"
+.venv/bin/python infer.py file.c --ckpt runs/main_s0/last.pt
 ```
 
 ```bash
